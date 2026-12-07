@@ -1,11 +1,10 @@
 "use client";
 
 import { ReverseStackScroll } from "@/components/ui/ReverseStackScroll";
-import { useSession, signIn } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import HeroSection from "@/components/sections/HeroSection";
 import ContactFormSection from "@/components/sections/ContactFormSection";
-import Script from "next/script";
 
 export default function Home() {
   const { data: session, status } = useSession();
@@ -34,42 +33,6 @@ export default function Home() {
     }
   }, [session]);
 
-  // Google One Tap Logic
-  useEffect(() => {
-    if (status === "unauthenticated" && typeof window !== "undefined") {
-      const initializeGsi = () => {
-        const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-        if (!window.google || !clientId) return;
-        
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: async (response: any) => {
-            if (response.credential) {
-              await signIn("google-one-tap", {
-                credential: response.credential,
-                redirect: false,
-              });
-            }
-          },
-        });
-        
-        window.google.accounts.id.prompt((notification: any) => {
-           if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-              // The user dismissed it or it failed to display.
-              // We do nothing, letting the fallback UI continue seamlessly!
-              console.log("Google One Tap dismissed or not displayed. Continuing as guest.");
-           }
-        });
-      };
-      
-      if (window.google) {
-        initializeGsi();
-      } else {
-        window.addEventListener('google-gsi-loaded', initializeGsi);
-        return () => window.removeEventListener('google-gsi-loaded', initializeGsi);
-      }
-    }
-  }, [status]);
   const firstName = session?.user?.firstName || session?.user?.name?.split(" ")[0];
 
   const slides = [
@@ -79,13 +42,6 @@ export default function Home() {
 
   return (
     <main suppressHydrationWarning className="w-full bg-background font-body selection:bg-primary selection:text-secondary text-foreground relative">
-      <Script 
-        src="https://accounts.google.com/gsi/client" 
-        strategy="afterInteractive"
-        onLoad={() => {
-          window.dispatchEvent(new Event('google-gsi-loaded'));
-        }}
-      />
       {!isMobile && <ReverseStackScroll slides={slides} />}
       
       {/* Entity SEO + Knowledge Graph Signal Boost */}

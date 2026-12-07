@@ -33,10 +33,22 @@ export default function ContactFormSection() {
         body: JSON.stringify({ message, website, guestName, guestEmail }),
       });
 
-      const result = await response.json();
+      let result: { success?: boolean; error?: string } | null = null;
+      try {
+        result = await response.json();
+      } catch {
+        result = null;
+      }
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || 'message failed');
+      if (!response.ok || !result?.success) {
+        const errorMessage =
+          response.status === 429
+            ? "Too many messages sent. Please wait a moment and try again."
+            : result?.error || "Failed to send. Please try again.";
+        setSendError(errorMessage);
+        setIsSubmitting(false);
+        setTimeout(() => setSendError(null), 5000);
+        return;
       }
 
       setIsSubmitted(true);

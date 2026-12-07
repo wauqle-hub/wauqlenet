@@ -64,7 +64,12 @@ export async function POST(req: Request) {
             });
         }
 
-        const session = await auth();
+        let session = null;
+        try {
+            session = await auth();
+        } catch (authError) {
+            console.warn('Session lookup failed, continuing as guest:', authError instanceof Error ? authError.message : 'Unknown error');
+        }
 
         let payload;
         try {
@@ -94,9 +99,15 @@ export async function POST(req: Request) {
         }
         
         // Basic sanitization: strip potential HTML tags
-        message = message.replace(/<[^>]*>?/gm, '').substring(0, 5000);
-        guestName = guestName ? guestName.replace(/<[^>]*>?/gm, '').substring(0, 100) : null;
-        guestEmail = guestEmail ? guestEmail.replace(/<[^>]*>?/gm, '').substring(0, 255) : null;
+        message = message.replace(/<[^>]*>?/gm, '').trim().substring(0, 5000);
+        if (!message) {
+            return new NextResponse(JSON.stringify({ success: false, error: "Invalid message" }), { 
+                status: 400, 
+                headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin } 
+            });
+        }
+        guestName = typeof guestName === 'string' ? guestName.replace(/<[^>]*>?/gm, '').trim().substring(0, 100) : null;
+        guestEmail = typeof guestEmail === 'string' ? guestEmail.replace(/<[^>]*>?/gm, '').trim().substring(0, 255) : null;
 
         // Require either a session OR a valid guestEmail
         const isGuest = !session?.user && guestName && guestEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail);
@@ -122,8 +133,8 @@ export async function POST(req: Request) {
             });
 
         if (error) {
-            console.error('Database insertion error'); // Avoid leaking exact DB error
-            return new NextResponse(JSON.stringify({ success: false, error: "Internal Server Error" }), { 
+            console.error('Database insertion error:', error.code, error.message);
+            return new NextResponse(JSON.stringify({ success: false, error: "Unable to save message right now. Please try again shortly." }), { 
                 status: 500, 
                 headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin } 
             });
@@ -133,8 +144,8 @@ export async function POST(req: Request) {
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin } 
         });
     } catch (error) {
-        console.error('API Error Occurred'); // Avoid leaking stack trace
-        return new NextResponse(JSON.stringify({ success: false, error: "Internal Server Error" }), { 
+        console.error('API Error Occurred:', error instanceof Error ? error.message : 'Unknown error');
+        return new NextResponse(JSON.stringify({ success: false, error: "Unable to process your request right now. Please try again." }), { 
             status: 500, 
             headers: { 'Content-Type': 'application/json' } 
         });
