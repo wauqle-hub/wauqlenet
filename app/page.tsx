@@ -28,7 +28,7 @@ export default function Home() {
   useEffect(() => {
     if (session?.user?.name) {
       const name = session.user.name.trim().split(/\s+/)[0];
-      document.title = name ? `Wauqlé — ${name} | Connexions` : "Wauqlé — Exclusively for You | Connexions";
+      document.title = name ? `${name} — Connexions` : "Wauqlé — Exclusively for You | Connexions";
     } else {
       document.title = "Wauqlé — Exclusively for You | Connexions";
     }
@@ -38,10 +38,11 @@ export default function Home() {
   useEffect(() => {
     if (status === "unauthenticated" && typeof window !== "undefined") {
       const initializeGsi = () => {
-        if (!window.google) return;
+        const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+        if (!window.google || !clientId) return;
         
         window.google.accounts.id.initialize({
-          client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
+          client_id: clientId,
           callback: async (response: any) => {
             if (response.credential) {
               await signIn("google-one-tap", {
